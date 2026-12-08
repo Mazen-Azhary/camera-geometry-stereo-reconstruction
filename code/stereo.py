@@ -50,7 +50,15 @@ def block_match_ssd(image_ref, image_other, *, reference_side="left",
         image_other, reference_side=reference_side, d_min=d_min, d_max=d_max,
         window_size=window_size, ref_valid=ref_valid, other_valid=other_valid):
         # STUDENT BEGIN 2.1
-        raise NotImplementedError("TODO 2.1: implement block_match_ssd; see its docstring and handout")
+        # Squared differences (float64 so the differences are exact), then the
+        # full-window sum: C(u, v, d) = sum_W [I_ref - I_other(shifted by d)]^2.
+        diff = image_ref.astype(np.float64) - aligned_other.astype(np.float64)
+        cost = box_sum(diff * diff, window_size)
+        # Update only where the whole window is supported AND the cost is strictly
+        # smaller. Ascending d + strict "<" => the smaller disparity wins ties.
+        better = full_support & (cost < best_cost)
+        best_cost[better] = cost[better]
+        disparity[better] = d
         # STUDENT END 2.1
     return disparity, np.isfinite(best_cost)
 
@@ -87,6 +95,15 @@ def left_right_consistent(d_left, valid_left, d_right, valid_right, tolerance=1.
     u_left = np.broadcast_to(np.arange(d_left.shape[1], dtype=np.float64), d_left.shape)
 
     # STUDENT BEGIN 2.2
-    raise NotImplementedError("TODO 2.2: implement left_right_consistent; see its docstring and handout")
+    # Predicted match column in the right image: u_R = u_L - d_L(u_L, v).
+    with np.errstate(invalid="ignore"):
+        u_right = u_left - d_left.astype(np.float64)
+    # Right disparity looked up at that column (safe: NaN / out-of-bounds / invalid
+    # samples come back with sample_valid False and never wrap or clip).
+    d_right_at_match, sample_valid = sample_disparity_rows(d_right, valid_right, u_right)
+    with np.errstate(invalid="ignore"):
+        keep_left = (valid_left & np.isfinite(d_left) & (d_left >= 0)
+                     & sample_valid
+                     & (np.abs(d_left - d_right_at_match) <= tolerance))
     # STUDENT END 2.2
     return keep_left
