@@ -45,7 +45,16 @@ def project_points(points_world, K, R, C):
     valid = np.zeros(len(points_world), dtype=bool)
 
     # STUDENT BEGIN 1.1
-    raise NotImplementedError("TODO 1.1: implement project_points; see its docstring and handout")
+        # STUDENT BEGIN 1.1
+    # World -> camera: X_c = R (X_w - C). Points are rows, so (X_w - C) @ R.T.
+    with np.errstate(invalid="ignore", over="ignore"):
+        Xc = (points_world - C) @ R.T
+        depth[:] = Xc[:, 2]
+        # Camera -> image: lambda * x = K X_c.
+        x_h = Xc @ K.T
+        valid[:] = np.isfinite(x_h).all(axis=1) & (depth > EPS)
+        # Perspective division only where the depth is positive (otherwise NaN).
+        pixels[valid] = x_h[valid, :2] / x_h[valid, 2:3]
     # STUDENT END 1.1
     return pixels, depth, valid
 
@@ -79,8 +88,17 @@ def fundamental_from_pose(K1, K2, R, t):
     if np.linalg.norm(t) <= EPS:
         raise ValueError("epipolar geometry needs a nonzero camera baseline")
 
-    # STUDENT BEGIN 1.2
-    raise NotImplementedError("TODO 1.2: implement fundamental_from_pose; see its docstring and handout")
+       # STUDENT BEGIN 1.2
+    # Cross-product matrix [t]_x, so that [t]_x a = t x a.
+    tx = np.array([[0.0, -t[2], t[1]],
+                   [t[2], 0.0, -t[0]],
+                   [-t[1], t[0], 0.0]])
+    # X2 = R (X1 - t)  ->  E = R [t]_x
+    E = R @ tx
+    # x = K X  ->  F = K2^{-T} E K1^{-1}
+    F = np.linalg.inv(K2).T @ E @ np.linalg.inv(K1)
+    # Normalize to unit Frobenius norm (a global sign is irrelevant).
+    F = F / np.linalg.norm(F)
     # STUDENT END 1.2
     return F
 
@@ -122,7 +140,22 @@ def triangulate_linear(pixels1, pixels2, P1, P2):
     for i, ((u1, v1), (u2, v2)) in enumerate(zip(pixels1, pixels2)):
         if not np.isfinite([u1, v1, u2, v2]).all():
             continue
-        # STUDENT BEGIN 1.3
-        raise NotImplementedError("TODO 1.3: implement triangulate_linear; see its docstring and handout")
+                # STUDENT BEGIN 1.3
+        # Each view gives two rows:  (v p3 - p2) Xh = 0  and  (p1 - u p3) Xh = 0.
+        A = np.vstack([v1 * P1[2] - P1[1],
+                       P1[0] - u1 * P1[2],
+                       v2 * P2[2] - P2[1],
+                       P2[0] - u2 * P2[2]])
+        # Null-space solution: last row of Vh (smallest singular value).
+        _, _, Vh = np.linalg.svd(A)
+        Xh = Vh[-1]
+        w = Xh[3]
+        # |w| <= EPS means the point is at infinity -> stays invalid.
+        if abs(w) > EPS:
+            X = Xh[:3] / w
+            # Keep only finite points in front of both cameras; others stay NaN.
+            if np.isfinite(X).all() and positive_depth_in_both(X, P1, P2):
+                points_world[i] = X
+                valid[i] = True
         # STUDENT END 1.3
     return points_world, valid
