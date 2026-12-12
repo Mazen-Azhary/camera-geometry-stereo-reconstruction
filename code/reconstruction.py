@@ -38,7 +38,26 @@ def disparity_to_points(disparity, valid, K_rect, baseline_m):
         raise ValueError("baseline_m must be finite and positive")
 
     # STUDENT BEGIN 3.1
-    raise NotImplementedError("TODO 3.1: implement disparity_to_points; see its docstring and handout")
+
+    # Select finite positive disparities
+    mask = valid & (disparity > 0) & np.isfinite(disparity)
+    v, u = np.where(mask)
+    d = disparity[v, u]
+
+    # Compute Z = fx * B / d
+    fx = K_rect[0, 0]
+    fy = K_rect[1, 1]
+    Z = fx * baseline_m / d
+
+
+    # Compute X and Y
+    X = (u - K_rect[0, 2]) * Z / fx
+    Y = (v - K_rect[1, 2]) * Z / fy
+
+    # Stack the points
+    points_camera = np.column_stack((X, Y, Z)).astype(np.float64, copy=False)
+    pixels = np.column_stack((u, v)).astype(np.int32, copy=False)
+
     # STUDENT END 3.1
     return points_camera, pixels
 
