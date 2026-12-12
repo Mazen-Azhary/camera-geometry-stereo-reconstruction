@@ -87,6 +87,7 @@ def camera_to_world(points_camera, T_world_from_rectified_left):
     T = rigid_transform(T_world_from_rectified_left)
 
     # STUDENT BEGIN 3.2
-    raise NotImplementedError("TODO 3.2: implement camera_to_world; see its docstring and handout")
+    points_world = (T[:3, :3] @ points_camera.T + T[:3, 3:4]).T
+    points_world = points_world.astype(np.float64, copy=False)
     # STUDENT END 3.2
     return points_world
