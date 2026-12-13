@@ -37,6 +37,16 @@ def zncc_cost(sum_l, sum_r, sum_l2, sum_r2, sum_lr, n, variance_epsilon=1e-10):
     n = float(n)
 
     # STUDENT BEGIN BONUS
-    raise NotImplementedError("Optional bonus: implement zncc_cost; see its docstring and handout")
+    # Centered energies V = sum(A^2) - sum(A)^2 / n, clamped at 0 against roundoff.
+    var_l = np.maximum(sum_l2 - sum_l * sum_l / n, 0.0)
+    var_r = np.maximum(sum_r2 - sum_r * sum_r / n, 0.0)
+    # A window needs variance V/n > variance_epsilon, i.e. V > n * variance_epsilon.
+    valid = (var_l > n * variance_epsilon) & (var_r > n * variance_epsilon)
+    # Centered cross sum over the geometric mean of the energies = ZNCC.
+    cross = sum_lr - sum_l * sum_r / n
+    cost = np.full(sum_l.shape, np.inf, dtype=np.float64)
+    corr = cross[valid] / np.sqrt(var_l[valid] * var_r[valid])
+    # Lower cost wins: C = 1 - ZNCC, with ZNCC clamped to [-1, 1].
+    cost[valid] = 1.0 - np.clip(corr, -1.0, 1.0)
     # STUDENT END BONUS
     return cost, valid

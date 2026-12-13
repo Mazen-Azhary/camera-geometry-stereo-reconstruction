@@ -45,7 +45,6 @@ def project_points(points_world, K, R, C):
     valid = np.zeros(len(points_world), dtype=bool)
 
     # STUDENT BEGIN 1.1
-        # STUDENT BEGIN 1.1
     # World -> camera: X_c = R (X_w - C). Points are rows, so (X_w - C) @ R.T.
     with np.errstate(invalid="ignore", over="ignore"):
         Xc = (points_world - C) @ R.T
@@ -88,7 +87,7 @@ def fundamental_from_pose(K1, K2, R, t):
     if np.linalg.norm(t) <= EPS:
         raise ValueError("epipolar geometry needs a nonzero camera baseline")
 
-       # STUDENT BEGIN 1.2
+    # STUDENT BEGIN 1.2
     # Cross-product matrix [t]_x, so that [t]_x a = t x a.
     tx = np.array([[0.0, -t[2], t[1]],
                    [t[2], 0.0, -t[0]],
@@ -140,7 +139,7 @@ def triangulate_linear(pixels1, pixels2, P1, P2):
     for i, ((u1, v1), (u2, v2)) in enumerate(zip(pixels1, pixels2)):
         if not np.isfinite([u1, v1, u2, v2]).all():
             continue
-                # STUDENT BEGIN 1.3
+        # STUDENT BEGIN 1.3
         # Each view gives two rows:  (v p3 - p2) Xh = 0  and  (p1 - u p3) Xh = 0.
         A = np.vstack([v1 * P1[2] - P1[1],
                        P1[0] - u1 * P1[2],
